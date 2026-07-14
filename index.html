@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Physics Quest: Mission Force</title>
+    <style>
+        /* --- CSS RESET & VARIABLES --- */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Chakra Petch', 'Kanit', sans-serif;
+        }
+        @import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;700&family=Kanit:wght@300;500;700&display=swap');
+
+        :root {
+            --primary: #00f0ff;
+            --secondary: #ff007f;
+            --bg-dark: #0a0e17;
+            --panel-bg: rgba(20, 30, 55, 0.85);
+            --text-light: #ffffff;
+            --text-muted: #8fa0c0;
+            --success: #39ff14;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-light);
+            overflow-x: hidden;
+            background-image: radial-gradient(circle at center, #142342 0%, #0a0e17 100%);
+            min-height: 100vh;
+        }
+
+        /* --- UI UTILITIES --- */
+        .hidden { display: none !important; }
+        
+        .btn {
+            background: linear-gradient(135deg, var(--primary), #0072ff);
+            color: #fff;
+            border: none;
+            padding: 12px 28px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0, 240, 255, 0.4);
+            transition: all 0.3s ease;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+        .btn:hover {
+            transform: translateY(-3px) scale(1.05);
+            box-shadow: 0 6px 20px rgba(0, 240, 255, 0.6);
+        }
+        .btn-secondary {
+            background: linear-gradient(135deg, var(--secondary), #b0005d);
+            box-shadow: 0 4px 15px rgba(255, 0, 127, 0.4);
+        }
+        .btn-secondary:hover {
+            box-shadow: 0 6px 20px rgba(255, 0, 127, 0.6);
+        }
+
+        /* --- GAME CONTAINER & SCREENS --- */
+        #game-container {
+            max-width: 1024px;
+            margin: 0 auto;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        .screen {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            text-align: center;
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* --- TOP HUD --- */
+        #hud {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(10, 15, 30, 0.9);
+            padding: 15px 25px;
+            border-bottom: 3px solid var(--primary);
+            border-radius: 0 0 15px 15px;
+            font-weight: bold;
+        }
+        .hud-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 1.1rem;
+        }
+        .heart-icon { color: var(--secondary); font-size: 1.4rem; }
+        .coin-icon { color: #ffd700; font-size: 1.4rem; }
+        .exp-icon { color: var(--primary); font-size: 1.4rem; }
+
+        /* --- MAIN MENU --- */
+        #main-menu h1 {
+            font-size: 3.5rem;
+            color: var(--primary);
+            text-shadow: 0 0 20px rgba(0,240,255,0.6);
+            margin-bottom: 5px;
+            font-family: 'Chakra Petch', sans-serif;
+        }
+        .subtitle {
+            font-size: 1.4rem;
+            color: var(--text-muted);
+            margin-bottom: 40px;
+        }
+        .menu-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            width: 100%;
+            max-width: 300px;
+        }
+
+        /* --- INTRO & STORY --- */
+        .story-box {
+            background: var(--panel-bg);
+            border: 2px solid var(--primary);
+            padding: 30px;
+            border-radius: 15px;
+            max-width: 600px;
+            line-height: 1.6;
+            margin-bottom: 25px;
+            box-shadow: 0 0 25px rgba(0,240,255,0.1);
+        }
+
+        /* --- LEVEL SELECT --- */
+        .level-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;
+            width: 100%;
+            max-width: 800px;
+            margin: 30px 0;
+        }
+        .level-card {
+            background: var(--panel-bg);
+            border: 2px solid #233554;
+            border-radius: 15px;
+            padding: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+        .level-card.unlocked:hover {
+            border-color: var(--primary);
+            box-shadow: 0 0 15px rgba(0,240,255,0.3);
+            transform: translateY(-5px);
+        }
+        .level-card.locked {
+            opacity: 0.5;
+            cursor: not-allowed;
+            background: rgba(10, 15, 25, 0.9);
+        }
+        .level-card h3 { margin-bottom: 10px; color: var(--primary); }
+        .crystal-badge {
+            font-size: 2rem;
+            margin-top: 10px;
+            filter: grayscale(100%);
+        }
+        .level-card.completed .crystal-badge {
+            filter: grayscale(0%);
+            animation: pulse 2s infinite alternate;
+        }
+
+        /* --- GAMEPLAY AREA --- */
+        .game-header {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .mission-desc {
+            background: rgba(255,255,255,0.05);
+            padding: 12px;
+            border-left: 4px solid var(--primary);
+            border-radius: 4px;
+            text-align: left;
+            margin-bottom: 20px;
+            width: 100%;
+        }
+        .simulation-area {
+            width: 100%;
+            height: 260px;
+            background: #02060c;
+            border: 2px solid #1e293b;
+            border-radius: 12px;
+            position: relative;
+            overflow: hidden;
+            margin-bottom: 25px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* --- SIMULATION ELEMENTS --- */
+        #sim-object {
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(135deg, #ff9d00, #ff5100);
+            border-radius: 8px;
+            position: absolute;
+            bottom: 40px;
+            left: 50px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            box-shadow: 0 0 15px rgba(255,100,0,0.5);
+        }
+        .arrow-vector {
+            position: absolute;
+            height: 6px;
+            background: var(--success);
+            bottom: 70px;
+            left: 115px;
+            transform-origin: left center;
+            transition: width 0.3s;
+            display: none;
+        }
+        .arrow-vector::after {
+            content: '';
+            position: absolute;
+            right: -10px;
+            top: -7px;
+            border-top: 10px solid transparent;
+            border-bottom: 10px solid transparent;
+            border-left: 12px solid var(--success);
+        }
+        #sim-ground {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 40px;
+            background: #1e293b;
+            border-top: 2px solid #334155;
+        }
+        #sim-target {
+            position: absolute;
+            bottom: 40px;
+            right: 60px;
+            width: 20px;
+            height: 70px;
+            background: var(--secondary);
+            box-shadow: 0 0 15px rgba(255,0,127,0.5);
+            border-radius: 3px;
+        }
+
+        /* --- INTERACTION / OPTIONS --- */
+        .interaction-panel {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .options-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            width: 100%;
+        }
+        .option-btn {
+            background: rgba(30, 41, 59, 0.7);
+            border: 2px solid #334155;
+            color: var(--text-light);
+            padding: 16px;
+            border-radius: 10px;
+            font-size: 1.05rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: left;
+        }
+        .option-btn:hover {
+            background: rgba(51, 65, 85, 0.9);
+            border-color: var(--primary);
+        }
+        .hint-bar {
+            margin-top: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* --- ANIMATIONS --- */
+        @keyframes pulse {
+            0% { transform: scale(1); filter: drop-shadow(0 0 2px var(--primary)); }
+            100% { transform: scale(1.1); filter: drop-shadow(0 0 12px var(--primary)); }
+        }
+
+        /* --- MODAL POPUP --- */
+        .modal {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(5, 5, 10, 0.85);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+        .modal-content {
+            background: #111827;
+            border: 3px solid var(--primary);
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 500px;
+            width: 90%;
+            text-align: center;
+            box-shadow: 0 0 30px rgba(0,240,255,0.3);
+        }
+
+        /* --- CERTIFICATE --- */
+        .certificate-box {
+            background: #fff;
+            color: #222;
+            padding: 40px;
+            border: 10px double #cd7f32;
+            border-radius: 4px;
+            max-width: 600px;
+            margin: 20px auto;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            font-family: 'Kanit', sans-serif;
+        }
+        .certificate-box h2 { font-family: 'Chakra Petch', sans-serif; color: #b0005d; }
+
+        /* --- RESPONSIVE --- */
+        @media (max-width: 768px) {
+            #main-menu h1 { font-size: 2.5rem; }
+            .options-grid { grid-template-columns: 1fr; }
+            #hud { padding: 10px 15px; font-size: 0.9rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="hud" class="hidden">
+            <div class="hud-item"><span class="exp-icon">⭐</span> EXP: <span id="hud-exp">0</span></div>
+            <div class="hud-item"><span class="coin-icon">🪙</span> COIN: <span id="hud-coins">50</span></div>
+            <div class="hud-item" id="hud-hearts-container"><span class="heart-icon">❤️</span> × <span id="hud-hearts">5</span></div>
+            <div class="hud-item"><span style="color:var(--primary)">🎮</span> ด่าน: <span id="hud-level-name">-</span></div>
+        </div>
+
+        <div id="screen-main-menu" class="screen">
+            <h1>Physics Quest</h1>
+            <div class="subtitle">Mission Force • ภารกิจพิชิตโลกฟิสิกส์</div>
+            <div class="menu-buttons">
+                <button class="btn" onclick="changeScreen('intro')">เริ่มเกม / New Game</button>
+                <button class="btn btn-secondary" onclick="alert('ระบบตารางคะแนนจะเปิดใช้งานในโหมดออนไลน์เร็วๆ นี้!')">Leaderboard</button>
+            </div>
+        </div>
+
+        <div id="screen-intro" class="screen hidden">
+            <h2>📜 บันทึกภารกิจ ปี ค.ศ. 2150</h2>
+            <br>
+            <div class="story-box">
+                <p>"เมื่อเครื่องกำเนิดพลังงานหลักของโลกเกิดพังทลายลง เมืองทั้งโลกกำลังตกอยู่ในความมืดมิด! คุณคือ <b>'นักสำรวจฟิสิกส์'</b> เจนเนอเรชันใหม่ที่ได้รับเลือกให้ปฏิบัติภารกิจกู้โลก"</p>
+                <br>
+                <p>จงออกเดินทางค้นหา <b>Crystal of Physics ทั้ง 6 ชิ้น</b> ที่ซ่อนอยู่ในมิติต่าง ๆ โดยใช้ความรู้ทางฟิสิกส์ไขปริศนาเพื่อกู้คืนพลังงานให้โลกใบนี้อนาคตอยู่ในมือคุณแล้ว!</p>
+            </div>
+            <button class="btn" onclick="changeScreen('difficulty')">ยอมรับภารกิจ 🚀</button>
+        </div>
+
+        <div id="screen-difficulty" class="screen hidden">
+            <h2>เลือกระดับความยากของภารกิจ</h2>
+            <p class="subtitle" style="margin-bottom:20px;">ระดับความยากส่งผลต่อคำใบ้และคะแนนโบนัส</p>
+            <div class="menu-buttons">
+                <button class="btn" onclick="selectDifficulty('Easy')" style="background:linear-gradient(135deg,#22c55e,#15803d)">Easy (มีใบ้ / เวลามาก)</button>
+                <button class="btn" onclick="selectDifficulty('Normal')" style="background:linear-gradient(135deg,#eab308,#a16207)">Normal (ปานกลาง)</button>
+                <button class="btn btn-secondary" onclick="selectDifficulty('Hard')">Hard (ท้าทาย / ไม่มีใบ้)</button>
+            </div>
+        </div>
+
+        <div id="screen-level-select" class="screen hidden">
+            <h2>🧭 แผนที่มิติพลังงาน</h2>
+            <p>เลือกด่านที่ต้องการเผชิญหน้าเพื่อตามหาผลึกฟิสิกส์</p>
+            <div class="level-grid" id="level-grid">
+                </div>
+            <button class="btn btn-secondary" onclick="changeScreen('main-menu')">กลับหน้าหลัก</button>
+        </div>
+
+        <div id="screen-gameplay" class="screen hidden">
+            <div class="game-header">
+                <h3 id="current-level-title">ด่านที่ 1</h3>
+                <div id="timer-box" style="font-weight:bold; color:var(--secondary)">⏱️ เวลา: <span id="game-timer">60</span> วินาที</div>
+            </div>
+
+            <div class="mission-desc" id="mission-text">
+                ภารกิจ: เลือกขนาดของแรงที่ถูกต้องเพื่อผลักกล่องเสบียงไปยังจุดหมายให้สำเร็จ!
+            </div>
+
+            <div class="simulation-area" id="sim-area">
+                <div id="sim-object">มวล (m)</div>
+                <div class="arrow-vector" id="force-arrow"></div>
+                <div id="sim-target">🎯</div>
+                <div id="sim-ground"></div>
+                <div id="custom-sim-content" style="position:absolute; width:100%; height:100%; pointer-events:none;"></div>
+            </div>
+
+            <div class="interaction-panel">
+                <h4 style="text-align:left; margin-bottom:5px;" id="question-text">โจทย์ปัญหาทางฟิสิกส์กำลังโหลด...</h4>
+                <div class="options-grid" id="options-container">
+                    </div>
+                <div class="hint-bar">
+                    <button class="btn btn-secondary" id="hint-btn" onclick="buyHint()" style="padding:6px 15px; font-size:0.9rem;">💡 ซื้อคำใบ้ (-10 Coins)</button>
+                    <span id="hint-text" style="font-size:0.9rem; color:var(--text-muted)"></span>
+                </div>
+            </div>
+        </div>
+
+        <div id="screen-victory" class="screen hidden">
+            <div class="certificate-box">
+                <h2>📜 ใบประกาศนียบัตรผู้พิทักษ์โลก</h2>
+                <br>
+                <p>ขอรับรองว่าผู้เล่นยอดเยี่ยมท่านนี้ได้สำเร็จการศึกษาในหลักสูตร</p>
+                <h3 style="color:#0072ff; margin:10px 0;">Physics Quest: Mission Force</h3>
+                <p>สามารถรวบรวม Crystal of Physics ครบทั้ง 6 ชิ้น และซ่อมแซมวิกฤตพลังงานโลกได้สำเร็จ</p>
+                <br>
+                <div style="display:flex; justify-content:space-around; font-weight:bold;">
+                    <div>คะแนน EXP รวม: <span id="cert-exp">0</span></div>
+                    <div>ระดับความยาก: <span id="cert-diff">Normal</span></div>
+                </div>
+            </div>
+            <br>
+            <button class="btn" onclick="resetGame()">เล่นใหม่อีกครั้ง 🔄</button>
+        </div>
+    </div>
+
+    <div id="game-modal" class="modal hidden">
+        <div class="modal-content">
+            <h2 id="modal-title">ยินดีด้วย!</h2>
+            <p id="modal-body" style="margin:20px 0; line-height:1.5;"></p>
+            <button class="btn" id="modal-action-btn" onclick="closeModal()">ลุยต่อเลย!</button>
+        </div>
+    </div>
+
+    <script>
+        /* --- GAME DATA & STATE --- */
+        let gameState = {
+            exp: 0,
+            coins: 50,
+            hearts: 5,
+            difficulty: 'Normal',
+            currentLevelIndex: 0,
+            unlockedLevels: [true, false, false, false, false, false],
+            completedLevels: [false, false, false, false, false, false],
+            timer: null,
+            secondsLeft: 60
+        };
+
+        const levelsData = [
+            {
+                id: 1,
+                name: "Force Village",
+                topic: "แรงและการเคลื่อนที่",
+                desc: "ผู้เล่นต้องใช้แรง (F) เอาชนะแรงเสียดทานเพื่อผลักกล่องไปยังเป้าหมาย",
+                question: "หากต้องการให้กล่องมวล 5 kg เคลื่อนที่ไปข้างหน้าด้วยความเร่ง 2 m/s² ตามกฎข้อที่ 2 ของนิวตัน ($F = ma$) ต้องใช้แรงลัพธ์เท่าใด?",
+                options: [
+                    { text: "A) 2.5 นิวตัน", correct: false },
+                    { text: "B) 7 นิวตัน", correct: false },
+                    { text: "C) 10 นิวตัน", correct: true },
+                    { text: "D) 25 นิวตัน", correct: false }
+                ],
+                hint: "ใช้สูตร แรง (F) = มวล (m) × ความเร่ง (a) ลองเอา 5 คูณ 2 ดูซิ!",
+                setupSim: () => {
+                    const obj = document.getElementById('sim-object');
+                    obj.style.left = "50px"; obj.style.bottom = "40px";
+                    obj.innerText = "5 kg";
+                    const arrow = document.getElementById('force-arrow');
+                    arrow.style.display = 'block'; arrow.style.width = '30px';
+                },
+                animateSuccess: (callback) => {
+                    const obj = document.getElementById('sim-object');
+                    const arrow = document.getElementById('force-arrow');
+                    arrow.style.width = '120px';
+                    let pos = 50;
+                    let id = setInterval(() => {
+                        if (pos >= 220) { clearInterval(id); callback(); }
+                        else { pos += 4; obj.style.left = pos + 'px'; arrow.style.left = (pos + 65) + 'px'; }
+                    }, 20);
+                }
+            },
+            {
+                id: 2,
+                name: "Motion Highway",
+                topic: "การเคลื่อนที่",
+                desc: "ควบคุมและคำนวณอัตราเร็วของยานพาหนะผ่านพิกัดพ้นอันตราย",
+                question: "รถคันหนึ่งขับด้วย อัตราเร็วคงที่ 20 เมตรต่อวินาที เป็นเวลา 5 วินาที รถคันนี้จะเคลื่อนที่ได้ ระยะทาง เท่าใด? (สูตร: $s = vt$)",
+                options: [
+                    { text: "A) 4 เมตร", correct: false },
+                    { text: "B) 15 เมตร", correct: false },
+                    { text: "C) 100 เมตร", correct: true },
+                    { text: "D) 200 เมตร", correct: false }
+                ],
+                hint: "ระยะทาง (s) หาได้จาก อัตราเร็ว (v) คูณกับ เวลา (t)",
+                setupSim: () => {
+                    const obj = document.getElementById('sim-object');
+                    obj.style.left = "50px"; obj.innerText = "🏎️"; obj.style.background = "transparent"; obj.style.boxShadow = "none";
+                    document.getElementById('force-arrow').style.display = 'none';
+                },
+                animateSuccess: (callback) => {
+                    const obj = document.getElementById('sim-object');
+                    let pos = 50;
+                    let id = setInterval(() => {
+                        if (pos >= 220) { clearInterval(id); callback(); }
+                        else { pos += 6; obj.style.left = pos + 'px'; }
+                    }, 15);
+                }
+            },
+            {
+                id: 3,
+                name: "Energy Factory",
+                topic: "งานและพลังงาน",
+                desc: "ออกแบบความสูงรางรถไฟเหาะแปรเปลี่ยนพลังงานศักย์เป็นพลังงานจลน์",
+                question: "ปล่อยลูกบอลจากยอดรางสูง พลังงานศักย์สะสมมีค่า 500 จูล เมื่อลูกบอลวิ่งลงมาถึงจุดต่ำสุด พลังงานจลน์จะมีค่ากี่จูล? (ตามกฎการอนุรักษ์พลังงาน)",
+                options: [
+                    { text: "A) 0 จูล", correct: false },
+                    { text: "B) 250 จูล", correct: false },
+                    { text: "C) 500 จูล", correct: true },
+                    { text: "D) 1000 จูล", correct: false }
+                ],
+                hint: "กฎการอนุรักษ์พลังงานระบุว่า พลังงานรวมจะไม่สูญหาย แต่เปลี่ยนรูปจากศักย์ไปเป็นจลน์ได้ทั้งหมด!",
+                setupSim: () => {
+                    const custom = document.getElementById('custom-sim-content');
+                    custom.innerHTML = `<svg width="100%" height="100%"><path d="M 40 60 Q 150 250 250 180" stroke="cyan" stroke-width="4" fill="none"/></svg>`;
+                    const obj = document.getElementById('sim-object');
+                    obj.style.left = "30px"; obj.style.bottom = "160px"; obj.innerText = "🔮";
+                    obj.style.background = "transparent"; obj.style.boxShadow = "none";
+                },
+                animateSuccess: (callback) => {
+                    const obj = document.getElementById('sim-object');
+                    let t = 0;
+                    let id = setInterval(() => {
+                        if (t >= 1) { clearInterval(id); callback(); }
+                        else {
+                            t += 0.04;
+                            // จำลองเคลื่อนที่ตามแนวเส้นโค้งอย่างง่าย
+                            obj.style.left = (30 + 200 * t) + 'px';
+                            obj.style.bottom = (160 - 200 * t + 110 * t * t) + 'px';
+                        }
+                    }, 25);
+                }
+            },
+            {
+                id: 4,
+                name: "Electric City",
+                topic: "ไฟฟ้าพื้นฐาน",
+                desc: "คำนวณและเชื่อมต่อกระแสไฟฟ้าตามกฎของโอห์มให้หลอดไฟสว่าง",
+                question: "วงจรไฟฟ้าหนึ่งมีแรงดัน (V) 12 โวลต์ และมีความต้านทาน (R) 3 โอห์ม กระแสไฟฟ้า (I) ที่ไหลในวงจรมีค่าเท่าใด? (กฎของโอห์ม: $V = IR$)",
+                options: [
+                    { text: "A) 4 แอมแปร์", correct: true },
+                    { text: "B) 9 แอมแปร์", correct: false },
+                    { text: "C) 15 แอมแปร์", correct: false },
+                    { text: "D) 36 แอมแปร์", correct: false }
+                ],
+                hint: "หาค่า I โดยย้ายข้างสูตรจะได้ $I = V / R$ ลองนำ 12 หารด้วย 3 ดูครับ",
+                setupSim: () => {
+                    document.getElementById('custom-sim-content').innerHTML = '';
+                    const obj = document.getElementById('sim-object');
+                    obj.style.left = "130px"; obj.style.bottom = "100px"; obj.innerText = "💡";
+                    obj.style.background = "#334155";
+                },
+                animateSuccess: (callback) => {
+                    const obj = document.getElementById('sim-object');
+                    obj.style.background = "yellow";
+                    obj.style.boxShadow = "0 0 30px yellow";
+                    setTimeout(callback, 1500);
+                }
+            },
+            {
+                id: 5,
+                name: "Light Laboratory",
+                topic: "แสงและเลนส์",
+                desc: "หมุนปรับกระจกและเลนส์เพื่อควบคุมหักเหแนวรังสีของลำแสงเลเซอร์",
+                question: "เมื่อแสงเดินทางจากตัวกลางที่มีความหนาแน่นน้อย (เช่น อากาศ) ไปยังตัวกลางที่มีความหนาแน่นมาก (เช่น แก้ว) จะเกิดปรากฏการณ์ใด?",
+                options: [
+                    { text: "A) การสะท้อนกลับหมด", correct: false },
+                    { text: "B) การหักเหของแสง", correct: true },
+                    { text: "C) การกระจายแสงเป็นรุ้ง", correct: false },
+                    { text: "D) แสงดับลงทันที", correct: false }
+                ],
+                hint: "เมื่อแสงเดินทางผ่านตัวกลางต่างชนิดกัน ความเร็วที่เปลี่ยนไปจะทำให้แนวรังสีเกิดการเบนหรือหักไปจากเดิม",
+                setupSim: () => {
+                    const custom = document.getElementById('custom-sim-content');
+                    custom.innerHTML = `<div style="position:absolute; left:140px; top:0; width:4px; height:100%; background:rgba(255,255,255,0.3); border-dashed:1px;"></div>
+                                        <div style="position:absolute; right:0; top:0; width:50%; height:100%; background:rgba(0,100,255,0.2);"></div>`;
+                    const obj = document.getElementById('sim-object');
+                    obj.style.left = "10px"; obj.style.bottom = "120px"; obj.innerText = "🔦"; obj.style.background="transparent"; obj.style.boxShadow="none";
+                },
+                animateSuccess: (callback) => {
+                    const custom = document.getElementById('custom-sim-content');
+                    custom.innerHTML += `<svg width="100%" height="100%"><line x1="40" y1="120" x2="140" y2="120" stroke="red" stroke-width="3"/><line x1="140" y1="120" x2="300" y2="180" stroke="red" stroke-width="3"/></svg>`;
+                    setTimeout(callback, 2000);
+                }
+            },
+            {
+                id: 6,
+                name: "Physics Master",
+                topic: "บททดสอบไฟนอลกู้โลก",
+                desc: "เผชิญหน้ากับ AI บอสใหญ่ของเครื่องกำเนิดพลังงานที่แปรปรวน",
+                question: "ข้อใดคือหน่วยวัดของ แรง, พลังงาน และ กระแสไฟฟ้า ตามลำดับในระบบหน่วยสากล (SI) ที่ถูกต้องที่สุด?",
+                options: [
+                    { text: "A) นิวตัน, วัตต์, โวลต์", correct: false },
+                    { text: "B) กิโลกรัม, จูล, โอห์ม", correct: false },
+                    { text: "C) นิวตัน, จูล, แอมแปร์", correct: true },
+                    { text: "D) เมตร, แอมแปร์, วัตต์", correct: false }
+                ],
+                hint: "แรง วัดเป็น นิวตัน (N), งานและพลังงาน วัดเป็น จูล (J), ส่วนกระแสไฟฟ้าคือ แอมแปร์ (A)",
+                setupSim: () => {
+                    document.getElementById('custom-sim-content').innerHTML = '';
+                    const obj = document.getElementById('sim-object');
+                    obj.style.left = "40px"; obj.style.bottom = "80px"; obj.innerText = "🧙‍♂️"; obj.style.background="transparent";
+                    const target = document.getElementById('sim-target');
+                    target.innerText = "🤖"; target.style.fontSize = "2rem"; target.style.background="none";
+                },
+                animateSuccess: (callback) => {
+                    const custom = document.getElementById('custom-sim-content');
+                    custom.innerHTML = `<svg width="100%" height="100%"><circle cx="70" cy="140" r="10" fill="cyan"><animate attributeName="cx" from="70" to="260" dur="0.8s" repeatCount="1"/></circle></svg>`;
+                    setTimeout(() => {
+                        document.getElementById('sim-target').innerText = "💥";
+                        setTimeout(callback, 1000);
+                    }, 800);
+                }
+            }
+        ];
+
+        /* --- SCREEN CONTROLLER --- */
+        function changeScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+            document.getElementById('hud').classList.remove('hidden');
+            
+            const targetScreen = document.getElementById(`screen-${screenId}`);
+            if (targetScreen) targetScreen.classList.remove('hidden');
+
+            if (screenId === 'main-menu' || screenId === 'intro' || screenId === 'difficulty') {
+                document.getElementById('hud').classList.add('hidden');
+            }
+            if (screenId === 'level-select') {
+                renderLevelSelect();
+                document.getElementById('hud-level-name').innerText = "แผนที่โลก";
+                stopTimer();
+            }
+        }
+
+        function updateHUD() {
+            document.getElementById('hud-exp').innerText = gameState.exp;
+            document.getElementById('hud-coins').innerText = gameState.coins;
+            document.getElementById('hud-hearts').innerText = gameState.hearts;
+            
+            if (gameState.hearts <= 0) {
+                gameOver();
+            }
+        }
+
+        /* --- GAME MECHANICS --- */
+        function selectDifficulty(diff) {
+            gameState.difficulty = diff;
+            if (diff === 'Easy') {
+                gameState.secondsLeft = 90;
+                document.getElementById('hint-btn').style.display = 'block';
+            } else if (diff === 'Normal') {
+                gameState.secondsLeft = 60;
+                document.getElementById('hint-btn').style.display = 'block';
+            } else {
+                gameState.secondsLeft = 30;
+                document.getElementById('hint-btn').style.display = 'none'; // โหมดยากไม่มีคำใบ้
+            }
+            changeScreen('level-select');
+            saveGame();
+        }
+
+        function renderLevelSelect() {
+            const grid = document.getElementById('level-grid');
+            grid.innerHTML = '';
+            
+            levelsData.forEach((lvl, idx) => {
+                const isUnlocked = gameState.unlockedLevels[idx];
+                const isCompleted = gameState.completedLevels[idx];
+                
+                const card = document.createElement('div');
+                card.className = `level-card ${isUnlocked ? 'unlocked' : 'locked'} ${isCompleted ? 'completed' : ''}`;
+                
+                card.innerHTML = `
+                    <h3>ด่านที่ ${lvl.id}: ${lvl.name}</h3>
+                    <p style="font-size:0.9rem; color:var(--text-muted)">${lvl.topic}</p>
+                    <div class="crystal-badge">💎</div>
+                    <p style="margin-top:5px; font-size:0.85rem;">${isCompleted ? '⭐ สำเร็จภารกิจ' : (isUnlocked ? '🔓 เปิดแล้ว' : '🔒 ล็อกอยู่')}</p>
+                `;
+                
+                if (isUnlocked) {
+                    card.onclick = () => startLevel(idx);
+                }
+                grid.appendChild(card);
+            });
+        }
+
+        function startLevel(idx) {
+            gameState.currentLevelIndex = idx;
+            const lvl = levelsData[idx];
+            
+            document.getElementById('hud-level-name').innerText = lvl.name;
+            document.getElementById('current-level-title').innerText = `ด่านที่ ${lvl.id} : ${lvl.name} (${lvl.topic})`;
+            document.getElementById('mission-text').innerHTML = `<b>ภารกิจ:</b> ${lvl.desc}`;
+            document.getElementById('question-text').innerText = lvl.question;
+            document.getElementById('hint-text').innerText = "";
+            
+            // รีเซ็ตพื้นที่อนิเมชันแล็บ
+            document.getElementById('custom-sim-content').innerHTML = '';
+            document.getElementById('sim-object').style.cssText = '';
+            document.getElementById('sim-target').style.cssText = '';
+            document.getElementById('sim-target').innerText = "🎯";
+            
+            lvl.setupSim();
+            renderOptions(lvl.options);
+            
+            // จัดการเวลาตามระดับความยาก
+            if (gameState.difficulty === 'Easy') gameState.secondsLeft = 90;
+            else if (gameState.difficulty === 'Normal') gameState.secondsLeft = 60;
+            else gameState.secondsLeft = 30;
+            
+            startTimer();
+            changeScreen('gameplay');
+        }
+
+        function renderOptions(options) {
+            const container = document.getElementById('options-container');
+            container.innerHTML = '';
+            
+            // คัดลอกและสลับตัวเลือกคำตอบเพื่อความท้าทาย
+            let shuffled = [...options].sort(() => Math.random() - 0.5);
+            
+            shuffled.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.innerText = opt.text;
+                btn.onclick = () => checkAnswer(opt.correct, btn);
+                container.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(isCorrect, btnElement) {
+            stopTimer();
+            // ปิดไม่ให้กดเลือกข้ออื่นซ้ำ
+            document.querySelectorAll('.option-btn').forEach(b => b.disabled = true);
+
+            if (isCorrect) {
+                btnElement.style.background = "var(--success)";
+                btnElement.style.borderColor = "var(--success)";
+                
+                let bonus = gameState.difficulty === 'Hard' ? 20 : 0;
+                gameState.exp += 20 + bonus;
+                gameState.coins += 15;
+                updateHUD();
+
+                // ปล่อยให้ระบบ Animation ของแล็บฟิสิกส์ทำงานก่อนเปลี่ยนหน้าจอ
+                levelsData[gameState.currentLevelIndex].animateSuccess(() => {
+                    showModal("🎉 ยอดเยี่ยมมาก!", `คำตอบถูกต้องตามหลักฟิสิกส์! คุณได้รับผลึกพลังงานประจำด่านและสะสม EXP เพิ่มเติมสำเร็จ`, () => {
+                        completeLevel();
+                    });
+                });
+            } else {
+                btnElement.style.background = "var(--secondary)";
+                btnElement.style.borderColor = "var(--secondary)";
+                gameState.hearts -= 1;
+                updateHUD();
+                
+                if (gameState.hearts > 0) {
+                    showModal("❌ คำนวณพลาดไปนิด!", `หลักการคิดข้อนี้ยังไม่ถูกต้อง พลังงานหัวใจลดลง 1 ดวง ลองพยายามวิเคราะห์ใหม่อีกครั้งนะ!`, () => {
+                        // กลับไปตั้งหลักด่านเดิม
+                        startLevel(gameState.currentLevelIndex);
+                    });
+                }
+            }
+        }
+
+        function completeLevel() {
+            const currentIdx = gameState.currentLevelIndex;
+            gameState.completedLevels[currentIdx] = true;
+            gameState.exp += 100; // โบนัสผ่านด่าน
+            
+            // ปลดล็อกด่านถัดไป
+            if (currentIdx + 1 < levelsData.length) {
+                gameState.unlockedLevels[currentIdx + 1] = true;
+                saveGame();
+                changeScreen('level-select');
+            } else {
+                // จบครบทุกด่าน
+                endGameVictory();
+            }
+        }
+
+        function buyHint() {
+            if (gameState.coins >= 10) {
+                gameState.coins -= 10;
+                updateHUD();
+                document.getElementById('hint-text').innerText = "💡 คำใบ้: " + levelsData[gameState.currentLevelIndex].hint;
+            } else {
+                alert("คุณมี Energy Coin ไม่เพียงพอสำหรับซื้อคำใบ้!");
+            }
+        }
+
+        /* --- TIMER UTILITIES --- */
+        function startTimer() {
+            clearInterval(gameState.timer);
+            document.getElementById('game-timer').innerText = gameState.secondsLeft;
+            gameState.timer = setInterval(() => {
+                gameState.secondsLeft--;
+                document.getElementById('game-timer').innerText = gameState.secondsLeft;
+                if (gameState.secondsLeft <= 0) {
+                    clearInterval(gameState.timer);
+                    gameState.hearts -= 1;
+                    updateHUD();
+                    showModal("⏱️ หมดเวลาทำภารกิจ!", "เวลาของโครงข่ายมิติฟิสิกส์หมดลงแล้ว พลังงานเสถียรภาพล้มเหลว ลองใหม่อีกครั้ง", () => {
+                        if (gameState.hearts > 0) startLevel(gameState.currentLevelIndex);
+                    });
+                }
+            }, 1000);
+        }
+
+        function stopTimer() {
+            clearInterval(gameState.timer);
+        }
+
+        /* --- SYSTEM MODAL --- */
+        let currentModalCallback = null;
+        function showModal(title, body, callback = null) {
+            document.getElementById('modal-title').innerText = title;
+            document.getElementById('modal-body').innerText = body;
+            currentModalCallback = callback;
+            document.getElementById('game-modal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('game-modal').classList.add('hidden');
+            if (currentModalCallback) {
+                currentModalCallback();
+                currentModalCallback = null;
+            }
+        }
+
+        /* --- GAME OVER & VICTORY --- */
+        function gameOver() {
+            stopTimer();
+            showModal("🚨 พลังงานหมดลง! (GAME OVER)", "หัวใจของคุณหมดลงแล้ว เครื่องกำเนิดพลังงานหลักระเบิด... แต่คุณกลับไปจุด Checkpoint เพื่อกู้โลกใหม่ได้นะ!", () => {
+                gameState.hearts = 5;
+                updateHUD();
+                changeScreen('level-select');
+            });
+        }
+
+        function endGameVictory() {
+            stopTimer();
+            document.getElementById('cert-exp').innerText = gameState.exp;
+            document.getElementById('cert-diff').innerText = gameState.difficulty;
+            changeScreen('victory');
+            // เคลียร์ประวัติการเซฟเพื่อเล่นใหม่
+            localStorage.removeItem('physics_quest_save');
+        }
+
+        function resetGame() {
+            gameState = {
+                exp: 0,
+                coins: 50,
+                hearts: 5,
+                difficulty: 'Normal',
+                currentLevelIndex: 0,
+                unlockedLevels: [true, false, false, false, false, false],
+                completedLevels: [false, false, false, false, false, false],
+                timer: null,
+                secondsLeft: 60
+            };
+            updateHUD();
+            changeScreen('main-menu');
+        }
+
+        /* --- SAVE & LOAD SYSTEM (Auto Save) --- */
+        function saveGame() {
+            const dataToSave = {
+                exp: gameState.exp,
+                coins: gameState.coins,
+                unlockedLevels: gameState.unlockedLevels,
+                completedLevels: gameState.completedLevels,
+                difficulty: gameState.difficulty
+            };
+            localStorage.setItem('physics_quest_save', JSON.stringify(dataToSave));
+        }
+
+        function loadGame() {
+            const savedData = localStorage.getItem('physics_quest_save');
+            if (savedData) {
+                const parsed = JSON.parse(savedData);
+                gameState.exp = parsed.exp || 0;
+                gameState.coins = parsed.coins || 50;
+                gameState.unlockedLevels = parsed.unlockedLevels || [true, false, false, false, false, false];
+                gameState.completedLevels = parsed.completedLevels || [false, false, false, false, false, false];
+                gameState.difficulty = parsed.difficulty || 'Normal';
+                updateHUD();
+            }
+        }
+
+        // เริ่มต้นโหลดเกมเมื่อเปิดหน้าเว็บครั้งแรก
+        window.onload = () => {
+            loadGame();
+            updateHUD();
+        };
+    </script>
+</body>
+</html>
